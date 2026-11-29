@@ -1706,12 +1706,6 @@ private fun SavedGame(
                             )
                         }
                     }
-                    OutlinedButton(
-                        onClick = { gameCollapsed = true },
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        IconLabel(QRhryIconKind.UP, stringResource(R.string.collapse))
-                    }
                 }
             }
             if (gameCollapsed) {
@@ -1720,6 +1714,13 @@ private fun SavedGame(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     IconLabel(QRhryIconKind.DOWN, stringResource(R.string.uncollapse))
+                }
+            } else {
+                OutlinedButton(
+                    onClick = { gameCollapsed = true },
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    IconLabel(QRhryIconKind.UP, stringResource(R.string.collapse))
                 }
             }
         }
