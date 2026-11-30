@@ -337,11 +337,15 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             mutableState.value = mutableState.value.copy(error = null)
             try {
-                val games = withContext(Dispatchers.IO) {
+                withContext(Dispatchers.IO) {
                     repository.removeSavedGame(game.id)
-                    repository.getAllGames().map(::hydrateGame)
                 }
-                mutableState.value = mutableState.value.copy(games = games)
+                refreshGames()
+                try {
+                    withContext(Dispatchers.IO) {
+                        assetStore.deleteGameDirectory(game.gameUuid)
+                    }
+                } catch (_: Exception) {}
             } catch (exception: Exception) {
                 mutableState.value = mutableState.value.copy (error = exception.messageKeyOr(UserMessageKey.GAME_REMOVE_FAILED))
             }

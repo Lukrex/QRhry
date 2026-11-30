@@ -1635,9 +1635,8 @@ private fun SavedGame(
     onRemoveGame: (Game) -> Unit,
     isExporting: Boolean
 ) {
-    var gameCollapsed by rememberSaveable(game.id) {
-        mutableStateOf(true)
-    }
+    var gameCollapsed by rememberSaveable(game.id) { mutableStateOf(true) }
+    val openRemoveDialog = remember { mutableStateOf(false) }
     Card(modifier = Modifier.fillMaxWidth()) {
         Column(
             modifier = Modifier.padding(16.dp),
@@ -1680,7 +1679,7 @@ private fun SavedGame(
                         )
                     }
                     OutlinedButton(
-                        onClick = { onRemoveGame(game) },
+                        onClick = { openRemoveDialog.value = true },
                         enabled = !isExporting,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
@@ -1737,6 +1736,28 @@ private fun SavedGame(
                     IconLabel(QRhryIconKind.UP, stringResource(R.string.collapse))
                 }
             }
+        }
+    }
+    when {
+        openRemoveDialog.value -> {
+            AlertDialog(
+                title = { Text(stringResource(R.string.remove_dialog_title)) },
+                text = { Text(stringResource(R.string.remove_dialog_text)) },
+                onDismissRequest = { openRemoveDialog.value = false },
+                confirmButton = {
+                    TextButton(
+                        onClick = {
+                            onRemoveGame(game)
+                            openRemoveDialog.value = false
+                        }
+                    ) { Text(stringResource(R.string.remove_game)) }
+                },
+                dismissButton = {
+                    TextButton(
+                        onClick = { openRemoveDialog.value = false }
+                    ) { Text(stringResource(R.string.cancel)) }
+                }
+            )
         }
     }
 }

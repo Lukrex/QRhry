@@ -310,4 +310,6 @@
     <string name="collapse">Hide</string>
     <string name="remove_game">Remove game</string>
     <string name="error_game_remove">Game could not be removed.</string>
+    <string name="remove_dialog_title">Remove saved game</string>
+    <string name="remove_dialog_text">Do you really wish to remove this game from your device? You will not be able to restore it.</string>
 </resources>

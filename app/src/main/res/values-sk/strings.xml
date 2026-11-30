@@ -314,4 +314,6 @@
     <string name="collapse">Schovať</string>
     <string name="remove_game">Odstrániť hru</string>
     <string name="error_game_remove">Hru sa nepodarilo odstrániť.</string>
+    <string name="remove_dialog_title">Odstrániť hru</string>
+    <string name="remove_dialog_text">Naozaj chcete odstrániť túto hru? Nebudete ju môcť vrátiť späť.</string>
 </resources>

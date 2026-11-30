@@ -112,6 +112,15 @@ class GameAssetStore(private val filesDirectory: File) {
         }
     }
 
+    fun deleteGameDirectory(gameUuid: String) {
+        if (!isUuid(gameUuid)) return
+
+        val gamesRoot = File(filesDirectory, "games").canonicalFile
+        val gameDirectory = File(gamesRoot, gameUuid).canonicalFile
+
+        if (gameDirectory.parentFile == gamesRoot) gameDirectory.deleteRecursively()
+    }
+
     fun stageImport(
         resolver: ContentResolver,
         source: Uri,
