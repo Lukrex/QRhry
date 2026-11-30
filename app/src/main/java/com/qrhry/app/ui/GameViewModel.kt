@@ -333,6 +333,22 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun removeSavedGame(game: Game) {
+        viewModelScope.launch {
+            mutableState.value = mutableState.value.copy(error = null)
+            try {
+                val games = withContext(Dispatchers.IO) {
+                    repository.removeSavedGame(game.id)
+                    repository.getAllGames().map(::hydrateGame)
+                }
+                mutableState.value = mutableState.value.copy(games = games)
+            } catch (exception: Exception) {
+                mutableState.value = mutableState.value.copy (error = exception.messageKeyOr(UserMessageKey.GAME_REMOVE_FAILED))
+            }
+        }
+    }
+
+
     fun cancelStationEdit() {
         mutableState.value = mutableState.value.copy(
             editingStation = null,

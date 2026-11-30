@@ -308,4 +308,6 @@
     <string name="share_qr_pdf">Share station QR codes PDF</string>
     <string name="uncollapse">Show game</string>
     <string name="collapse">Hide</string>
+    <string name="remove_game">Remove game</string>
+    <string name="error_game_remove">Game could not be removed.</string>
 </resources>

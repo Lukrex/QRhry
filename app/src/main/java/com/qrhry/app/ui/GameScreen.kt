@@ -884,6 +884,7 @@ private fun userMessageText(key: UserMessageKey): String = stringResource(
         UserMessageKey.CATALOG_ALREADY_IMPORTED -> R.string.catalog_error_duplicate
         UserMessageKey.CATALOG_DOWNLOAD_FAILED -> R.string.catalog_error_download
         UserMessageKey.CATALOG_UPLOAD_TOO_LARGE -> R.string.catalog_error_size
+        UserMessageKey.GAME_REMOVE_FAILED -> R.string.error_game_remove
     }
 )
 
@@ -1122,6 +1123,7 @@ private fun GameLibraryScreen(
                         onExport = onExportGame,
                         onPrintQr = onPrintQr,
                         onTestGame = onTestGame,
+                        onRemoveGame = viewModel::removeSavedGame,
                         isExporting = state.isProcessingArchive
                     )
                 }
@@ -1630,6 +1632,7 @@ private fun SavedGame(
     onExport: (Game) -> Unit,
     onPrintQr: (Game) -> Unit,
     onTestGame: (Game) -> Unit,
+    onRemoveGame: (Game) -> Unit,
     isExporting: Boolean
 ) {
     var gameCollapsed by rememberSaveable(game.id) {
@@ -1675,6 +1678,14 @@ private fun SavedGame(
                             QRhryIconKind.EXPORT,
                             stringResource(R.string.export_game_archive)
                         )
+                    }
+                    OutlinedButton(
+                        onClick = { onRemoveGame(game) },
+                        enabled = !isExporting,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                    ) {
+                        IconLabel(QRhryIconKind.REMOVE, stringResource(R.string.remove_game))
                     }
                     GameScoringModeSelector(
                         scoringMode = game.scoringMode,

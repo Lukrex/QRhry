@@ -312,4 +312,6 @@
     <string name="share_qr_pdf">Zdieľať PDF s QR kódmi stanovíšť</string>
     <string name="uncollapse">Zobraziť hru</string>
     <string name="collapse">Schovať</string>
+    <string name="remove_game">Odstrániť hru</string>
+    <string name="error_game_remove">Hru sa nepodarilo odstrániť.</string>
 </resources>

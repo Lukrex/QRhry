@@ -55,6 +55,20 @@ class GameRepository(
         return getGame(gameId) ?: error("Created game $gameId could not be loaded.")
     }
 
+    fun removeSavedGame(gameId: Long) {
+        val database = databaseHelper.writableDatabase
+        database.beginTransaction()
+        try {
+            database.execSQL(
+                "DELETE FROM games WHERE id = ?",
+                arrayOf(gameId.toString())
+            )
+            database.setTransactionSuccessful()
+        } finally {
+            database.endTransaction()
+        }
+    }
+
     fun getAllGames(): List<Game> {
         val games = mutableListOf<Game>()
         val database = databaseHelper.readableDatabase

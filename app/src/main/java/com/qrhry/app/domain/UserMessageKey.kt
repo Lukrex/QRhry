@@ -72,7 +72,8 @@ enum class UserMessageKey {
     CATALOG_UNPUBLISH_FAILED,
     CATALOG_ALREADY_IMPORTED,
     CATALOG_DOWNLOAD_FAILED,
-    CATALOG_UPLOAD_TOO_LARGE
+    CATALOG_UPLOAD_TOO_LARGE,
+    GAME_REMOVE_FAILED
 }
 
 class UserMessageException(val messageKey: UserMessageKey) : RuntimeException()
