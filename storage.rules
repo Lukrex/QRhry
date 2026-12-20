@@ -4,6 +4,8 @@ service firebase.storage {
     // The reservation lookup below requires Firebase's Storage-to-Firestore Rules permission.
     match /staging/{uid}/{requestId}/{name} {
       allow create: if request.auth != null && request.auth.uid == uid
+        && firestore.get(/databases/(default)/documents/users/$(uid)).data.creatorApproved == true
+        && firestore.get(/databases/(default)/documents/users/$(uid)).data.accountStatus == 'ACTIVE'
         && requestId.matches('^[A-Za-z0-9_-]{8,64}$')
         && name == requestId + '.qrhry'
         && request.resource.size > 0 && request.resource.size <= 104857600

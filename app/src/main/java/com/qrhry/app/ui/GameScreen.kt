@@ -316,9 +316,23 @@ fun GameScreen(
     catalogViewModel: CatalogViewModel,
     isDarkMode: Boolean,
     onDarkModeChange: (Boolean) -> Unit,
+    username: String,
+    onUsernameChange: (String) -> Unit,
     onLaunchQrScanner: () -> Unit
 ) {
     val state by viewModel.state.collectAsState()
+    val catalogState by catalogViewModel.state.collectAsState()
+    val isApprovedCreator = catalogState.account?.isCreatorApproved == true &&
+        catalogState.account?.isEmailVerified == true
+    LaunchedEffect(catalogViewModel) { catalogViewModel.refreshAccount() }
+    LaunchedEffect(isApprovedCreator, state.route) {
+        if (!isApprovedCreator && state.route in setOf(
+                GameScreenRoute.CREATE,
+                GameScreenRoute.EDIT_STATION,
+                GameScreenRoute.EDIT_ROUTE
+            )
+        ) viewModel.navigateBack()
+    }
     val context = LocalContext.current
     LaunchedEffect(state.printablePdfUri) {
         val uri = state.printablePdfUri ?: return@LaunchedEffect
@@ -391,7 +405,9 @@ fun GameScreen(
         saveableStateHolder.SaveableStateProvider(destinationKey) {
     when (destination) {
         GameScreenRoute.HOME -> HomeScreen(
-            onCreate = viewModel::openCreate,
+            isCreator = isApprovedCreator,
+            username = username,
+            onCreate = { if (isApprovedCreator) viewModel.openCreate() },
             onPlay = viewModel::openPlayList,
             onSettings = viewModel::openSettings,
             onDiscover = viewModel::openCatalog
@@ -403,9 +419,11 @@ fun GameScreen(
             },
             isDarkMode = isDarkMode,
             onDarkModeChange = onDarkModeChange,
+            username = username,
+            onUsernameChange = onUsernameChange,
             onBack = viewModel::navigateBack
         )
-        GameScreenRoute.CREATE -> GameLibraryScreen(
+        GameScreenRoute.CREATE -> if (isApprovedCreator) GameLibraryScreen(
             state = state,
             viewModel = viewModel,
             onPickMedia = pickMedia,
@@ -414,10 +432,9 @@ fun GameScreen(
                 archiveExporter.launch(gameArchiveFilename(game.title))
             },
             onPrintQr = { viewModel.printGameQrCodes(it.id) },
-            onTestGame = { viewModel.startTestGame(it.id) },
-            onImportArchive = { archiveImporter.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }
+            onTestGame = { viewModel.startTestGame(it.id) }
         )
-        GameScreenRoute.EDIT_STATION -> state.editingStation?.let { station ->
+        GameScreenRoute.EDIT_STATION -> if (isApprovedCreator) state.editingStation?.let { station ->
             StationEditScreen(
                 station = station,
                 isSaving = state.isSavingStation,
@@ -428,7 +445,7 @@ fun GameScreen(
                 onCancel = viewModel::cancelStationEdit
             )
         }
-        GameScreenRoute.EDIT_ROUTE -> state.routeEditingGame?.let { game ->
+        GameScreenRoute.EDIT_ROUTE -> if (isApprovedCreator) state.routeEditingGame?.let { game ->
             GameRouteEditorScreen(
                 game = game,
                 isSaving = state.isSavingRoute,
@@ -437,7 +454,11 @@ fun GameScreen(
                 onCancel = viewModel::cancelGameRouteEdit
             )
         }
-        GameScreenRoute.PLAY_LIST -> PlayListScreen(state, viewModel)
+        GameScreenRoute.PLAY_LIST -> PlayListScreen(
+            state,
+            viewModel,
+            onImportArchive = { archiveImporter.launch(arrayOf("application/zip", "application/octet-stream", "*/*")) }
+        )
         GameScreenRoute.PLAY_SESSION -> state.sessionProgress?.let { progress ->
             PlaySessionScreen(
                 progress = progress,
@@ -472,12 +493,41 @@ fun GameScreen(
             gameState = state,
             viewModel = catalogViewModel,
             onBack = viewModel::navigateBack,
-            openLocalGames = viewModel::openCreate,
+            openLocalGames = viewModel::openPlayList,
             createArchive = viewModel::createCatalogArchive,
             inspectArchive = viewModel::inspectCatalogArchive
         )
     }
         }
+    }
+    state.archivePreview?.let { preview ->
+        AlertDialog(
+            onDismissRequest = viewModel::cancelGameArchiveImport,
+            title = { Text(stringResource(R.string.archive_import_preview_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(stringResource(
+                        R.string.archive_import_preview_body,
+                        preview.title,
+                        preview.stationCount,
+                        preview.taskCount,
+                        preview.mediaCount,
+                        scoringModeLabel(preview.scoringMode)
+                    ))
+                    Text(stringResource(R.string.archive_import_identity_note))
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = viewModel::confirmGameArchiveImport, enabled = !state.isProcessingArchive) {
+                    IconLabel(QRhryIconKind.IMPORT, stringResource(R.string.archive_import_confirm))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = viewModel::cancelGameArchiveImport, enabled = !state.isProcessingArchive) {
+                    IconLabel(QRhryIconKind.CLOSE, stringResource(R.string.cancel))
+                }
+            }
+        )
     }
 }
 
@@ -496,7 +546,7 @@ private fun isForwardRouteTransition(from: GameScreenRoute, to: GameScreenRoute)
 }
 
 @Composable
-private fun HomeScreen(onCreate: () -> Unit, onPlay: () -> Unit, onSettings: () -> Unit, onDiscover: () -> Unit) {
+private fun HomeScreen(isCreator: Boolean, username: String, onCreate: () -> Unit, onPlay: () -> Unit, onSettings: () -> Unit, onDiscover: () -> Unit) {
     var hasEntered by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(Unit) { hasEntered = true }
     val logoAlpha by animateFloatAsState(
@@ -558,6 +608,11 @@ private fun HomeScreen(onCreate: () -> Unit, onPlay: () -> Unit, onSettings: () 
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
+                    Text(
+                        stringResource(if (isCreator) R.string.profile_creator else R.string.profile_client, username),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.primary
+                    )
                 }
             }
         }
@@ -585,7 +640,7 @@ private fun HomeScreen(onCreate: () -> Unit, onPlay: () -> Unit, onSettings: () 
             )
         }
 
-        AnimatedVisibility(
+        if (isCreator) AnimatedVisibility(
             visible = hasEntered,
             enter = fadeIn(tween(240, delayMillis = 140)) +
                 slideInVertically(tween(240, delayMillis = 140)) { it / 16 }
@@ -724,6 +779,8 @@ private fun SettingsScreen(
     onSelectLanguage: (String) -> Unit,
     isDarkMode: Boolean,
     onDarkModeChange: (Boolean) -> Unit,
+    username: String,
+    onUsernameChange: (String) -> Unit,
     onBack: () -> Unit
 ) {
     Column(
@@ -743,6 +800,20 @@ private fun SettingsScreen(
             }
             OutlinedButton(onClick = onBack) {
                 IconLabel(QRhryIconKind.BACK, stringResource(R.string.back))
+            }
+        }
+        Card(modifier = Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(stringResource(R.string.profile_username), style = MaterialTheme.typography.titleMedium)
+                OutlinedTextField(
+                    value = username,
+                    onValueChange = { value ->
+                        if (value.length <= 24 && value.none(Char::isISOControl)) onUsernameChange(value)
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    label = { Text(stringResource(R.string.profile_username)) },
+                    singleLine = true
+                )
             }
         }
         Card(modifier = Modifier.fillMaxWidth()) {
@@ -877,6 +948,7 @@ private fun userMessageText(key: UserMessageKey): String = stringResource(
         UserMessageKey.CATALOG_METADATA_INVALID -> R.string.catalog_error_metadata
         UserMessageKey.CATALOG_AUTH_REQUIRED -> R.string.catalog_error_auth
         UserMessageKey.CATALOG_EMAIL_UNVERIFIED -> R.string.catalog_error_unverified
+        UserMessageKey.CATALOG_CREATOR_REQUIRED -> R.string.catalog_creator_required
         UserMessageKey.CATALOG_VERIFICATION_FAILED -> R.string.catalog_error_verification
         UserMessageKey.CATALOG_SIGN_IN_FAILED -> R.string.catalog_error_signin
         UserMessageKey.CATALOG_PUBLICATION_FAILED -> R.string.catalog_error_publish
@@ -911,8 +983,7 @@ private fun GameLibraryScreen(
     onPickMedia: (StationMediaType, (Uri) -> Unit) -> Unit,
     onExportGame: (Game) -> Unit,
     onPrintQr: (Game) -> Unit,
-    onTestGame: (Game) -> Unit,
-    onImportArchive: () -> Unit
+    onTestGame: (Game) -> Unit
 ) {
     var gameTitle by rememberSaveable { mutableStateOf("") }
     var scoringModeName by rememberSaveable { mutableStateOf(TaskScoringMode.EVENTUAL_CORRECT.name) }
@@ -964,11 +1035,6 @@ private fun GameLibraryScreen(
             ) {
                 IconLabel(QRhryIconKind.SCAN, stringResource(R.string.scan_station_qr))
             }
-            OutlinedButton(
-                onClick = onImportArchive,
-                enabled = !state.isProcessingArchive,
-                modifier = Modifier.fillMaxWidth()
-            ) { IconLabel(QRhryIconKind.IMPORT, stringResource(R.string.import_game_archive)) }
             Card(modifier = Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                     OutlinedTextField(
@@ -1137,45 +1203,13 @@ private fun GameLibraryScreen(
                     )
                 )
             }
-            state.archivePreview?.let { preview ->
-                AlertDialog(
-                    onDismissRequest = viewModel::cancelGameArchiveImport,
-                    title = { Text(stringResource(R.string.archive_import_preview_title)) },
-                    text = {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Text(
-                                stringResource(
-                                    R.string.archive_import_preview_body,
-                                    preview.title,
-                                    preview.stationCount,
-                                    preview.taskCount,
-                                    preview.mediaCount,
-                                    scoringModeLabel(preview.scoringMode)
-                                )
-                            )
-                            Text(stringResource(R.string.archive_import_identity_note))
-                        }
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = viewModel::confirmGameArchiveImport,
-                            enabled = !state.isProcessingArchive
-                        ) { IconLabel(QRhryIconKind.IMPORT, stringResource(R.string.archive_import_confirm)) }
-                    },
-                    dismissButton = {
-                        TextButton(
-                            onClick = viewModel::cancelGameArchiveImport,
-                            enabled = !state.isProcessingArchive
-                        ) { IconLabel(QRhryIconKind.CLOSE, stringResource(R.string.cancel)) }
-                    }
-                )
-            }
         }
     }
 }
 
 @Composable
-private fun PlayListScreen(state: GameScreenState, viewModel: GameViewModel) {
+private fun PlayListScreen(state: GameScreenState, viewModel: GameViewModel, onImportArchive: () -> Unit) {
+    var pendingRemoval by remember { mutableStateOf<Game?>(null) }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -1200,6 +1234,9 @@ private fun PlayListScreen(state: GameScreenState, viewModel: GameViewModel) {
                 IconLabel(QRhryIconKind.BACK, stringResource(R.string.home))
             }
         }
+        OutlinedButton(onClick = onImportArchive, enabled = !state.isProcessingArchive, modifier = Modifier.fillMaxWidth()) {
+            IconLabel(QRhryIconKind.IMPORT, stringResource(R.string.import_game_archive))
+        }
         when {
             state.isLoading && state.games.isEmpty() -> Text(stringResource(R.string.loading_games))
             state.games.isEmpty() -> Text(stringResource(R.string.empty_game_list))
@@ -1218,6 +1255,13 @@ private fun PlayListScreen(state: GameScreenState, viewModel: GameViewModel) {
                             modifier = Modifier.fillMaxWidth()
                         ) {
                             IconLabel(QRhryIconKind.PLAY, stringResource(if (activeSession == null) R.string.start else R.string.continue_game))
+                        }
+                        OutlinedButton(
+                            onClick = { pendingRemoval = game },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)
+                        ) {
+                            IconLabel(QRhryIconKind.REMOVE, stringResource(R.string.remove_game))
                         }
                         val gameResults = state.completedSessions.filter { it.gameId == game.id }
                         if (gameResults.isNotEmpty()) {
@@ -1271,6 +1315,22 @@ private fun PlayListScreen(state: GameScreenState, viewModel: GameViewModel) {
             }
         }
         state.error?.let { StatusMessage(userMessageText(it), isError = true) }
+    }
+    pendingRemoval?.let { game ->
+        AlertDialog(
+            title = { Text(stringResource(R.string.remove_dialog_title)) },
+            text = { Text(stringResource(R.string.remove_dialog_text)) },
+            onDismissRequest = { pendingRemoval = null },
+            confirmButton = {
+                TextButton(onClick = {
+                    viewModel.removeSavedGame(game)
+                    pendingRemoval = null
+                }) { Text(stringResource(R.string.remove_game)) }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingRemoval = null }) { Text(stringResource(R.string.cancel)) }
+            }
+        )
     }
 }
 

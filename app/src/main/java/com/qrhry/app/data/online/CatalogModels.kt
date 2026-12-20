@@ -27,7 +27,8 @@ data class CatalogPublishMetadata(
 
 data class CatalogAccount(
     val email: String?,
-    val isEmailVerified: Boolean
+    val isEmailVerified: Boolean,
+    val isCreatorApproved: Boolean = false
 )
 
 data class OwnedCatalogPublication(

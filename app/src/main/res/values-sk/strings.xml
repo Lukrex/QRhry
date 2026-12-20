@@ -316,4 +316,13 @@
     <string name="error_game_remove">Hru sa nepodarilo odstrániť.</string>
     <string name="remove_dialog_title">Odstrániť hru</string>
     <string name="remove_dialog_text">Naozaj chcete odstrániť túto hru? Nebudete ju môcť vrátiť späť.</string>
+    <string name="onboarding_title">Vitajte v QRhry</string>
+    <string name="onboarding_description">Zvoľte si meno miestneho hráčskeho profilu. Hry môžete objavovať a hrať aj bez vytvorenia účtu.</string>
+    <string name="onboarding_continue">Pokračovať</string>
+    <string name="profile_username">Meno hráča</string>
+    <string name="profile_client">Hráč · %1$s</string>
+    <string name="profile_creator">Tvorca · %1$s</string>
+    <string name="catalog_creator_required">Tvorcovský účet zatiaľ nebol schválený.</string>
+    <string name="catalog_creator_pending">Nástroje pre tvorcov budú dostupné po schválení účtu.</string>
+    <string name="catalog_refresh_approval">Skontrolovať schválenie účtu tvorcu</string>
 </resources>

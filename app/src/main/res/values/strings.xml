@@ -312,4 +312,13 @@
     <string name="error_game_remove">Game could not be removed.</string>
     <string name="remove_dialog_title">Remove saved game</string>
     <string name="remove_dialog_text">Do you really wish to remove this game from your device? You will not be able to restore it.</string>
+    <string name="onboarding_title">Welcome to QRhry</string>
+    <string name="onboarding_description">Choose a name for your local player profile. You can discover and play games without creating an account.</string>
+    <string name="onboarding_continue">Continue</string>
+    <string name="profile_username">Player name</string>
+    <string name="profile_client">Player · %1$s</string>
+    <string name="profile_creator">Creator · %1$s</string>
+    <string name="catalog_creator_required">Creator access has not been approved for this account.</string>
+    <string name="catalog_creator_pending">Creator tools are available after this account is approved.</string>
+    <string name="catalog_refresh_approval">Check Creator approval</string>
 </resources>

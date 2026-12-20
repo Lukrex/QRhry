@@ -71,6 +71,7 @@ data class GameScreenState(
     val taskSkippedFeedback: Boolean = false,
     val taskTimeoutFeedback: Boolean = false,
     val archivePreview: GameArchiveImportPreview? = null,
+    val archiveReturnRoute: GameScreenRoute = GameScreenRoute.PLAY_LIST,
     val isProcessingArchive: Boolean = false,
     val archiveSuccess: ArchiveUiSuccess? = null,
     val printablePdfUri: Uri? = null,
@@ -156,6 +157,9 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                 val preview = withContext(Dispatchers.IO) { archiveService.inspectImport(source) }
                 mutableState.value = mutableState.value.copy(
                     archivePreview = preview,
+                    archiveReturnRoute = if (mutableState.value.route == GameScreenRoute.CATALOG) {
+                        GameScreenRoute.CATALOG
+                    } else GameScreenRoute.PLAY_LIST,
                     isProcessingArchive = false
                 )
             } catch (exception: Exception) {
@@ -193,7 +197,7 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
                     isProcessingArchive = false,
                     savedGameId = game.id,
                     archiveSuccess = ArchiveUiSuccess.IMPORTED,
-                    route = GameScreenRoute.CREATE
+                    route = mutableState.value.archiveReturnRoute
                 )
                 refreshGames()
             } catch (exception: Exception) {
@@ -696,7 +700,11 @@ class GameViewModel(application: Application) : AndroidViewModel(application) {
         mutableState.value = mutableState.value.copy(isProcessingArchive = true, error = null, archiveSuccess = null)
         return try {
             val preview = withContext(Dispatchers.IO) { archiveService.inspectCatalogImport(file, publicationId, revisionId) }
-            mutableState.value = mutableState.value.copy(archivePreview = preview, isProcessingArchive = false, route = GameScreenRoute.CREATE)
+            mutableState.value = mutableState.value.copy(
+                archivePreview = preview,
+                archiveReturnRoute = GameScreenRoute.CATALOG,
+                isProcessingArchive = false
+            )
             true
         } catch (exception: Exception) {
             mutableState.value = mutableState.value.copy(isProcessingArchive = false, error = exception.messageKeyOr(UserMessageKey.ARCHIVE_INVALID))

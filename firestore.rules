@@ -9,6 +9,10 @@ service cloud.firestore {
       allow get, list: if request.auth != null && request.auth.uid == uid;
       allow create, update, delete: if false;
     }
+    match /users/{uid} {
+      allow get: if request.auth != null && request.auth.uid == uid;
+      allow list, create, update, delete: if false;
+    }
     match /users/{uid}/requests/{requestId} {
       allow read, write: if false;
     }

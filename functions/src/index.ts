@@ -5,6 +5,7 @@ import { getFirestore, FieldValue, Timestamp } from 'firebase-admin/firestore';
 import { getStorage } from 'firebase-admin/storage';
 import { HttpsError, onCall } from 'firebase-functions/v2/https';
 import { validateArchive } from './archiveValidator';
+import { isCreatorApproved } from './creatorAccess';
 
 initializeApp();
 const db = getFirestore();
@@ -15,6 +16,29 @@ const ENFORCE_APP_CHECK = process.env.ENFORCE_APP_CHECK === 'true';
 const TOKEN = /[^\p{L}\p{N}]+/gu;
 const MARK = /\p{M}+/gu;
 function fail(message: string): never { throw new HttpsError('failed-precondition', message); }
+export const ensureUserProfile = onCall({ region: REGION, invoker: ['allUsers'], enforceAppCheck: ENFORCE_APP_CHECK }, async request => {
+  if (!request.auth) throw new HttpsError('unauthenticated', 'sign_in_required');
+  const uid = request.auth.uid;
+  const profileRef = db.doc(`users/${uid}`);
+  await db.runTransaction(async tx => {
+    const profile = await tx.get(profileRef);
+    if (!profile.exists) {
+      tx.create(profileRef, {
+        creatorApproved: false,
+        accountStatus: 'CLIENT',
+        createdAt: FieldValue.serverTimestamp()
+      });
+    }
+  });
+  return { ok: true };
+});
+
+async function requireCreator(uid: string): Promise<void> {
+  const account = await db.doc(`users/${uid}`).get();
+  if (!isCreatorApproved(account.data())) {
+    throw new HttpsError('permission-denied', 'creator_approval_required');
+  }
+}
 function words(value: string): string[] {
   return [...new Set(value.normalize('NFD').replace(MARK, '').toLocaleLowerCase('und').replace(TOKEN, ' ').trim().split(/\s+/).filter(Boolean))].slice(0, 10);
 }
@@ -40,6 +64,7 @@ export const beginPublicationUpload = onCall({ region: REGION, invoker: ['allUse
   const uid = request.auth.uid;
   const user = await getAuth().getUser(uid);
   if (!user.emailVerified) throw new HttpsError('permission-denied', 'verified_email_required');
+  await requireCreator(uid);
   const requestId = String(request.data?.requestId ?? '');
   if (!/^[0-9a-f-]{36}$/i.test(requestId)) fail('invalid_request');
   const requestRef = db.doc(`users/${uid}/requests/${requestId}`);
@@ -73,6 +98,7 @@ export const publishGame = onCall({ region: REGION, invoker: 'public', enforceAp
   const uid = request.auth.uid;
   const user = await getAuth().getUser(uid);
   if (!user.emailVerified) throw new HttpsError('permission-denied', 'verified_email_required');
+  await requireCreator(uid);
   const requestId = String(request.data?.requestId ?? '');
   if (!/^[0-9a-f-]{36}$/i.test(requestId)) fail('invalid_request');
   const requestRef = db.doc(`users/${uid}/requests/${requestId}`);
@@ -140,6 +166,9 @@ export const unpublishGame = onCall({ region: REGION, invoker: 'public', enforce
   const publicationId = String(request.data?.publicationId ?? '');
   if (!/^[A-Za-z0-9_-]{8,64}$/.test(publicationId)) fail('invalid_publication');
   const uid = request.auth.uid;
+  const user = await getAuth().getUser(uid);
+  if (!user.emailVerified) throw new HttpsError('permission-denied', 'verified_email_required');
+  await requireCreator(uid);
   const publicRef = db.doc(`publicGames/${publicationId}`);
   const ownerRef = db.doc(`users/${uid}/publications/${publicationId}`);
   const owner = await ownerRef.get();

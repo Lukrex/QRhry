@@ -134,8 +134,9 @@ class CatalogViewModel(application: Application) : AndroidViewModel(application)
             try {
                 val account = if (current.isRegistering) catalog.register(current.email, current.password)
                 else catalog.signIn(current.email, current.password)
+                val refreshedAccount = catalog.refreshAccount() ?: account
                 mutableState.value = mutableState.value.copy(
-                    account = account,
+                    account = refreshedAccount,
                     isWorking = false,
                     success = if (current.isRegistering) CatalogSuccess.REGISTERED else CatalogSuccess.SIGNED_IN,
                     password = ""

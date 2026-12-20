@@ -9,6 +9,7 @@ import com.google.firebase.firestore.FieldPath
 import com.google.firebase.firestore.FirebaseFirestore
 import com.google.firebase.firestore.Query
 import com.google.firebase.functions.FirebaseFunctions
+import com.google.firebase.functions.FirebaseFunctionsException
 import com.google.firebase.storage.FirebaseStorage
 import com.google.firebase.storage.StorageMetadata
 import com.google.firebase.storage.StorageTask
@@ -119,8 +120,37 @@ class FirebaseCatalogRepository(private val app: FirebaseApp) : CatalogRepositor
 
     override suspend fun refreshAccount(): CatalogAccount? {
         val user = auth.currentUser ?: return null
-        user.reload().awaitResult()
-        return currentAccount()
+        try {
+            user.reload().awaitResult()
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (_: Exception) {
+            // Authentication already succeeded. If refresh is temporarily offline,
+            // keep the cached verification state and default Creator access to false.
+        }
+        val signedInUser = auth.currentUser ?: user
+        try {
+            functions.getHttpsCallable("ensureUserProfile").call().awaitResult()
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (_: Exception) {
+            // Account sign-in remains available during a temporary function outage.
+            // The profile can be provisioned again during the next refresh.
+        }
+        val isApprovedCreator = try {
+            val approval = firestore.collection("users").document(signedInUser.uid).get().awaitResult()
+            approval.getBoolean("creatorApproved") == true && approval.getString("accountStatus") == "ACTIVE"
+        } catch (exception: CancellationException) {
+            throw exception
+        } catch (_: Exception) {
+            // A missing/unreadable approval record means Client, never Creator.
+            false
+        }
+        return CatalogAccount(
+            email = signedInUser.email,
+            isEmailVerified = signedInUser.isEmailVerified,
+            isCreatorApproved = isApprovedCreator
+        )
     }
 
     override fun signOut() = auth.signOut()
@@ -263,7 +293,10 @@ class FirebaseCatalogRepository(private val app: FirebaseApp) : CatalogRepositor
         ?: throw UserMessageException(UserMessageKey.CATALOG_METADATA_INVALID)
 
     private fun Throwable.toCatalogError(fallback: UserMessageKey): Throwable =
-        if (this is UserMessageException || this is CancellationException) this else UserMessageException(fallback)
+        if (this is UserMessageException || this is CancellationException) this
+        else if (this is FirebaseFunctionsException && message.orEmpty().contains("creator_approval_required"))
+            UserMessageException(UserMessageKey.CATALOG_CREATOR_REQUIRED)
+        else UserMessageException(fallback)
 
     private fun validId(value: String) = value.matches(Regex("[A-Za-z0-9_-]{8,64}"))
     private fun validRevision(value: String) = value.matches(Regex("[A-Za-z0-9_-]{8,64}"))

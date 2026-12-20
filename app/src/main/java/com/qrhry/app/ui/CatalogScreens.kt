@@ -54,6 +54,7 @@ fun CatalogScreen(
     inspectArchive: suspend (java.io.File, String, String) -> Boolean
 ) {
     val state by viewModel.state.collectAsState()
+    val isApprovedCreator = state.account?.isCreatorApproved == true && state.account?.isEmailVerified == true
     var page by rememberSaveable { mutableStateOf("catalog") }
     var pendingUnpublish by remember { mutableStateOf<String?>(null) }
     var pendingPublish by remember { mutableStateOf<Boolean?>(null) }
@@ -97,7 +98,7 @@ fun CatalogScreen(
                 }
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedButton(onClick = { page = "account" }) { Text(stringResource(if (state.account == null) R.string.catalog_sign_in else R.string.catalog_account)) }
-                    if (state.account != null) OutlinedButton(onClick = { page = "mine"; viewModel.loadMine() }) { Text(stringResource(R.string.catalog_my_games)) }
+                    if (isApprovedCreator) OutlinedButton(onClick = { page = "mine"; viewModel.loadMine() }) { Text(stringResource(R.string.catalog_my_games)) }
                 }
                 if (state.isLoading) CircularProgressIndicator()
                 if (state.hasSearched && state.games.isEmpty() && !state.isLoading) Text(stringResource(R.string.catalog_empty))
@@ -141,16 +142,22 @@ fun CatalogScreen(
                         OutlinedButton(onClick = viewModel::sendVerification) { Text(stringResource(R.string.catalog_send_verification)) }
                         OutlinedButton(onClick = viewModel::refreshAccount) { Text(stringResource(R.string.catalog_refresh_verification)) }
                     } else Text(stringResource(R.string.catalog_verified), color = MaterialTheme.colorScheme.primary)
+                    if (account.isEmailVerified && !account.isCreatorApproved) {
+                        Text(stringResource(R.string.catalog_creator_pending), color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        OutlinedButton(onClick = viewModel::refreshAccount) {
+                            Text(stringResource(R.string.catalog_refresh_approval))
+                        }
+                    }
                     OutlinedButton(onClick = { viewModel.signOut(); page = "catalog" }) { Text(stringResource(R.string.catalog_sign_out)) }
-                    OutlinedButton(onClick = { page = "mine"; viewModel.loadMine() }) { Text(stringResource(R.string.catalog_my_games)) }
+                    if (isApprovedCreator) OutlinedButton(onClick = { page = "mine"; viewModel.loadMine() }) { Text(stringResource(R.string.catalog_my_games)) }
                 }
             }
             "mine" -> {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(stringResource(R.string.catalog_my_games), style = MaterialTheme.typography.titleLarge)
-                    Button(onClick = { viewModel.clearPublishDraft(); page = "publish" }) { Text(stringResource(R.string.catalog_publish)) }
+                    if (isApprovedCreator) Button(onClick = { viewModel.clearPublishDraft(); page = "publish" }) { Text(stringResource(R.string.catalog_publish)) }
                 }
-                if (state.account == null) Text(stringResource(R.string.catalog_sign_in_required))
+                if (!isApprovedCreator) Text(stringResource(R.string.catalog_creator_pending))
                 state.ownPublications.forEach { publication ->
                     Card(Modifier.fillMaxWidth()) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -169,7 +176,9 @@ fun CatalogScreen(
                 if (state.ownPublications.isEmpty() && !state.isLoading) Text(stringResource(R.string.catalog_no_publications))
             }
             "publish" -> {
-                if (state.publishGameId == null) {
+                if (!isApprovedCreator) {
+                    Text(stringResource(R.string.catalog_creator_pending))
+                } else if (state.publishGameId == null) {
                     Text(stringResource(R.string.catalog_choose_game))
                     gameState.games.forEach { game ->
                         OutlinedButton(onClick = {
