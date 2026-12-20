@@ -453,8 +453,15 @@ class GameRepository(
     fun getActiveSessions(): List<GameSession> {
         val sessions = mutableListOf<GameSession>()
         databaseHelper.readableDatabase.rawQuery(
-            """SELECT id, game_id, status, created_at, updated_at, completed_at, scoring_mode, expected_station_id, is_test
-                FROM game_sessions WHERE status = 'IN_PROGRESS' AND is_test = 0 ORDER BY updated_at DESC""",
+            """SELECT game_sessions.id, game_sessions.game_id, game_sessions.status,
+                game_sessions.created_at, game_sessions.updated_at, game_sessions.completed_at,
+                game_sessions.scoring_mode, game_sessions.expected_station_id, game_sessions.is_test,
+                (SELECT COUNT(*) FROM station_visits
+                    WHERE station_visits.session_id = game_sessions.id AND station_visits.completed_at IS NOT NULL),
+                (SELECT COUNT(*) FROM stations WHERE stations.game_id = game_sessions.game_id)
+                FROM game_sessions
+                WHERE game_sessions.status = 'IN_PROGRESS' AND game_sessions.is_test = 0
+                ORDER BY game_sessions.updated_at DESC""",
             null
         ).use { cursor ->
             while (cursor.moveToNext()) sessions += cursor.toGameSession()
@@ -1625,7 +1632,9 @@ class GameRepository(
         completedAt = if (isNull(5)) null else getLong(5),
         scoringMode = TaskScoringMode.valueOf(getString(6)),
         expectedStationId = if (columnCount > 7 && !isNull(7)) getLong(7) else null,
-        isTest = columnCount > 8 && getInt(8) == 1
+        isTest = columnCount > 8 && getInt(8) == 1,
+        completedStationCount = if (columnCount > 9) getInt(9) else 0,
+        totalStationCount = if (columnCount > 10) getInt(10) else 0
     )
 
     private fun android.database.Cursor.toCompletedSessionResult() = CompletedSessionResult(

@@ -65,6 +65,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
@@ -1249,6 +1250,25 @@ private fun PlayListScreen(state: GameScreenState, viewModel: GameViewModel, onI
                         Text(game.title, style = MaterialTheme.typography.titleMedium)
                         Text(pluralStringResource(R.plurals.station_count, game.stations.size, game.stations.size))
                         val activeSession = state.activeSessions[game.id]
+                        val progressTotal = activeSession?.totalStationCount ?: game.stations.size
+                        val progressCompleted = activeSession?.completedStationCount?.coerceIn(0, progressTotal) ?: 0
+                        val targetProgress = if (progressTotal > 0) progressCompleted.toFloat() / progressTotal else 0f
+                        val animatedProgress by animateFloatAsState(
+                            targetValue = targetProgress,
+                            animationSpec = tween(durationMillis = 300),
+                            label = "gameStationProgress-${game.id}"
+                        )
+                        LinearProgressIndicator(
+                            progress = { animatedProgress },
+                            modifier = Modifier.fillMaxWidth(),
+                            color = MaterialTheme.colorScheme.primary,
+                            trackColor = MaterialTheme.colorScheme.surfaceVariant
+                        )
+                        Text(
+                            stringResource(R.string.game_station_progress, progressCompleted, progressTotal),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
                         Button(
                             onClick = { viewModel.startOrResumeSession(game.id) },
                             enabled = !state.isLoadingSession,

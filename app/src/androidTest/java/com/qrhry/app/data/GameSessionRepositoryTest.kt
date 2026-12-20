@@ -58,6 +58,22 @@ class GameSessionRepositoryTest {
         assertEquals(listOf(first.session.id), repository.getActiveSessions().map { it.id })
     }
 
+    @Test
+    fun activeSessionStationProgressCountsOnlyCompletedVisits() {
+        val game = createGame("Progress", "First", "Second", "Third")
+        val session = repository.startOrResumeSession(game.id)
+
+        val initial = repository.getActiveSessions().single()
+        assertEquals(0, initial.completedStationCount)
+        assertEquals(3, initial.totalStationCount)
+
+        repository.recordStationScan(session.session.id, game.stations.first().qrToken)
+
+        val afterInformationStation = repository.getActiveSessions().single()
+        assertEquals(1, afterInformationStation.completedStationCount)
+        assertEquals(3, afterInformationStation.totalStationCount)
+    }
+
     @Test(expected = SQLiteConstraintException::class)
     fun databaseAllowsOnlyOneInProgressSessionPerGame() {
         val game = createGame("Trail")

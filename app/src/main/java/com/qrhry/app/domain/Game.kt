@@ -285,7 +285,9 @@ data class GameSession(
     val completedAt: Long?,
     val scoringMode: TaskScoringMode = TaskScoringMode.EVENTUAL_CORRECT,
     val expectedStationId: Long? = null,
-    val isTest: Boolean = false
+    val isTest: Boolean = false,
+    val completedStationCount: Int = 0,
+    val totalStationCount: Int = 0
 )
 
 data class CompletedSessionResult(

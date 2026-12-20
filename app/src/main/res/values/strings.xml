@@ -321,4 +321,5 @@
     <string name="catalog_creator_required">Creator access has not been approved for this account.</string>
     <string name="catalog_creator_pending">Creator tools are available after this account is approved.</string>
     <string name="catalog_refresh_approval">Check Creator approval</string>
+    <string name="game_station_progress">%1$d of %2$d stations completed</string>
 </resources>

@@ -325,4 +325,5 @@
     <string name="catalog_creator_required">Tvorcovský účet zatiaľ nebol schválený.</string>
     <string name="catalog_creator_pending">Nástroje pre tvorcov budú dostupné po schválení účtu.</string>
     <string name="catalog_refresh_approval">Skontrolovať schválenie účtu tvorcu</string>
+    <string name="game_station_progress">Dokončené stanovištia: %1$d z %2$d</string>
 </resources>
